@@ -72,7 +72,11 @@ def test_recall_detail_includes_vehicles(client, db):
 def test_errors_have_one_shape(client, db):
     missing = client.get("/api/v1/recalls/00000000-0000-0000-0000-000000000000")
     assert missing.status_code == 404
-    assert missing.json()["error"]["code"] == "http_404"
+    assert missing.json()["error"]["code"] == "recall_not_found"
+
+    unknown_route = client.get("/api/v1/nope")
+    assert unknown_route.status_code == 404
+    assert unknown_route.json()["error"]["code"] == "http_404"
 
     invalid = client.get("/api/v1/recalls", params={"limit": 0})
     assert invalid.status_code == 422

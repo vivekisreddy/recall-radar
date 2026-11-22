@@ -12,6 +12,26 @@ DATABASE_URL=postgresql+psycopg://recall:recall@localhost:5432/recall_radar_test
 
 Settings come from environment variables or the repo-root `.env` (see `../.env.example`).
 
+## How the API fits together
+
+| File | Job |
+|---|---|
+| `api/main.py` | Builds the app: middleware, error handlers, one `/api/v1` router |
+| `api/middleware.py` | Request ID on every request + one JSON access-log line |
+| `api/errors.py` | One error shape; routes `raise ApiError(404, "recall_not_found", "...")` |
+| `api/deps.py` | What a route can ask for: `DbSession`, `CurrentUser` (login required), `OptionalUser` |
+| `api/routes/*.py` | One router per area (`auth`, `recalls`, next: `items`, `scans`) |
+| `core/security.py` | Argon2 password hashing, JWT create/verify |
+
+Adding a protected endpoint is one parameter:
+
+```python
+@router.get("/items")
+def list_items(user: CurrentUser, db: DbSession): ...
+```
+
+**Auth is a stub:** sign up, sign in, `/me`. Not yet: refresh tokens, email verification, password reset, login rate limiting.
+
 ## How a recall flows in
 
 1. `sources/<agency>.py` fetches raw JSON and maps it to a `NormalizedRecall`.

@@ -1,27 +1,26 @@
-"""FastAPI entry point. Run locally with:  uv run uvicorn recall_radar.api.main:app --reload"""
+"""FastAPI entry point. Run locally with:  uv run uvicorn recall_radar.api.main:app --reload
 
-import logging
+How the pieces fit:
+    middleware.py   request ID + access log on every request
+    errors.py       one error shape, ApiError for routes to raise
+    deps.py         DbSession, CurrentUser, OptionalUser for routes to declare
+    routes/*.py     one router per area, all mounted under /api/v1 below
+"""
 
-from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from starlette.exceptions import HTTPException  # also catches 404s for unknown routes
 
 from recall_radar import __version__
-from recall_radar.api.routes import health, recalls
+from recall_radar.api.errors import register_error_handlers
+from recall_radar.api.middleware import RequestContextMiddleware
+from recall_radar.api.routes import auth, health, recalls
 from recall_radar.config import get_settings
 from recall_radar.log_config import configure_logging
 
-log = logging.getLogger(__name__)
-
-
-def _error(status: int, code: str, message: str, details: object = None) -> JSONResponse:
-    """Every error the API returns has the same shape: {"error": {"code", "message", ...}}."""
-    body: dict = {"error": {"code": code, "message": message}}
-    if details is not None:
-        body["error"]["details"] = details
-    return JSONResponse(status_code=status, content=body)
+# Add a new area: create routes/<area>.py with `router = APIRouter(prefix="/<area>")`, add it here.
+api_v1 = APIRouter(prefix="/api/v1")
+api_v1.include_router(auth.router)
+api_v1.include_router(recalls.router)
 
 
 def create_app() -> FastAPI:
@@ -33,40 +32,19 @@ def create_app() -> FastAPI:
         version=__version__,
         description="Find out if anything you own has been recalled.",
     )
+    app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
+    register_error_handlers(app)
 
-    @app.exception_handler(HTTPException)
-    async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
-        return _error(exc.status_code, f"http_{exc.status_code}", str(exc.detail))
-
-    @app.exception_handler(RequestValidationError)
-    async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
-        return _error(422, "validation_error", "Invalid request", jsonable(exc.errors()))
-
-    @app.exception_handler(Exception)
-    async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
-        log.exception("unhandled error", extra={"path": request.url.path})
-        return _error(500, "internal_error", "Something went wrong")
-
-    app.include_router(health.router)
-    app.include_router(recalls.router, prefix="/api/v1")
+    app.include_router(health.router)  # /healthz stays at the root for load balancers
+    app.include_router(api_v1)
     return app
-
-
-def jsonable(errors: list) -> list:
-    """Validation errors can carry non-JSON values (tuples, exceptions in ctx); clean them up."""
-
-    def clean(v: object) -> object:
-        if isinstance(v, tuple | list):
-            return [clean(x) for x in v]
-        return v if isinstance(v, str | int | float | None) else str(v)
-
-    return [{k: clean(v) for k, v in e.items() if k != "ctx"} for e in errors]
 
 
 app = create_app()

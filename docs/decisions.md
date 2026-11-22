@@ -4,6 +4,8 @@ Why the project is built the way it is. Newest first. Add a row when you make a 
 
 | # | Date | Decision | Alternatives considered | Why |
 |---|---|---|---|---|
+| 14 | 2026-11-22 | Errors carry a stable `code` + the request ID; every request gets an `X-Request-ID` | Plain HTTP status codes | The frontend branches on codes like `email_taken`; a user's bug report leads straight to the log line. |
+| 13 | 2026-11-22 | Own auth stub: Argon2 passwords + 7-day HS256 JWTs, behind `core/security.py` and `api/deps.py` | Clerk, Supabase Auth, sessions | Enough to build items/scans on now with no third party; swapping later touches two files. No refresh tokens, email verification or reset yet. |
 | 12 | 2026-11-08 | Self-host the Geist font via the `geist` npm package | `next/font/google` | Builds (Docker, CI) never depend on reaching Google Fonts. |
 | 11 | 2026-11-08 | Web fetches the API from Server Components with a server-only `API_URL` | `NEXT_PUBLIC_API_URL` + client fetching | URL is read at request time (one image, many environments) and never shipped to the browser. |
 | 10 | 2026-11-08 | `matches` points at `recalls` (required) and `recall_products` (optional) | Only `recall_product_id` | Vehicle matches go through `recall_vehicles`, not products; one table holds both. |
