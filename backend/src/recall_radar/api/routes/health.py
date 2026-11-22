@@ -1,16 +1,15 @@
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Response, status
 from sqlalchemy import text
-from sqlalchemy.orm import Session
 
 from recall_radar import __version__
+from recall_radar.api.deps import DbSession
 from recall_radar.api.schemas import Health
-from recall_radar.db import get_db
 
 router = APIRouter(tags=["ops"])
 
 
 @router.get("/healthz", response_model=Health)
-def healthz(response: Response, db: Session = Depends(get_db)) -> Health:
+def healthz(response: Response, db: DbSession) -> Health:
     """Liveness + database check. Load balancers and uptime monitors hit this."""
     try:
         db.execute(text("SELECT 1"))

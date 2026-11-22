@@ -58,17 +58,37 @@ make lint    # ruff + eslint + tsc
 
 `make help` lists every command.
 
+## API
+
+Interactive docs at http://localhost:8000/docs (click **Authorize** to sign in and try protected routes).
+
+| Method | Path | Auth | What it does |
+|---|---|---|---|
+| GET | `/healthz` | — | Liveness + database check |
+| POST | `/api/v1/auth/signup` | — | Create an account, returns a token |
+| POST | `/api/v1/auth/token` | — | Sign in (OAuth2 form: `username` = email, `password`) |
+| GET | `/api/v1/auth/me` | Bearer | The signed-in user |
+| GET | `/api/v1/recalls` | — | Newest recalls, `?source=cpsc\|fda\|nhtsa&limit&offset` |
+| GET | `/api/v1/recalls/stats` | — | Recall counts by agency |
+| GET | `/api/v1/recalls/{id}` | — | One recall with its products and vehicles |
+
+Every error has one shape, with a stable code to branch on and the request ID from the `X-Request-ID` header:
+
+```json
+{"error": {"code": "email_taken", "message": "An account with this email already exists", "request_id": "7135a3c1…"}}
+```
+
 ## Project layout
 
 ```
 backend/                 Python: API, workers, data pipeline (one package, shared models)
   src/recall_radar/
-    api/                 FastAPI app, routes, response schemas
+    api/                 FastAPI app: routes, schemas, deps (DbSession, CurrentUser), errors, middleware
     models/              SQLAlchemy models (recalls, products, vehicles, users, items, matches...)
     sources/             One module per agency: fetch + map raw payload -> NormalizedRecall
     ingest/              Idempotent upserts, ingestion runs, sample loader
     workers/             Celery app, schedule and tasks
-    core/                Identifier normalisers (model numbers, UPCs)
+    core/                Identifier normalisers (model numbers, UPCs), password hashing + tokens
   alembic/               Database migrations
   tests/                 pytest, using real payloads as fixtures
 web/                     Next.js PWA
