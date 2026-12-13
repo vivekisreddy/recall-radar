@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # Optional: raises openFDA's daily request limit. https://open.fda.gov/apis/authentication/
     openfda_api_key: str | None = None
 
+    # LLM extraction (recall-radar extract). The key stays on your machine, in .env.
+    anthropic_api_key: str | None = None
+    extraction_model: str = "claude-haiku-5-5"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

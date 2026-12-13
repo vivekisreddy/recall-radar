@@ -24,7 +24,8 @@ celery_app.conf.update(
     worker_prefetch_multiplier=1,
 )
 
-# Daily pulls (UTC). CPSC publishes on weekdays; openFDA updates weekly, so daily is plenty.
+# Daily pulls (UTC), then extraction over whatever they added.
+# CPSC publishes on weekdays; openFDA updates weekly, so daily is plenty.
 celery_app.conf.beat_schedule = {
     "ingest-cpsc-daily": {
         "task": "recall_radar.workers.tasks.ingest_source",
@@ -35,5 +36,15 @@ celery_app.conf.beat_schedule = {
         "task": "recall_radar.workers.tasks.ingest_source",
         "schedule": crontab(hour=6, minute=15),
         "args": ("fda",),
+    },
+    # Downloads NHTSA's bulk file and keeps campaigns touched in the last 7 days.
+    "ingest-nhtsa-daily": {
+        "task": "recall_radar.workers.tasks.ingest_source",
+        "schedule": crontab(hour=6, minute=30),
+        "args": ("nhtsa",),
+    },
+    "extract-daily": {
+        "task": "recall_radar.workers.tasks.extract_pending_recalls",
+        "schedule": crontab(hour=7, minute=0),
     },
 }

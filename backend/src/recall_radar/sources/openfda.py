@@ -8,12 +8,12 @@ Gotchas found in research/api-exploration/notebooks/02_openfda.ipynb:
 """
 
 import hashlib
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 
 from recall_radar.models import RecallSource, Severity
-from recall_radar.sources.base import NormalizedRecall, http_client, shorten
+from recall_radar.sources.base import NormalizedRecall, get_with_retry, http_client, shorten
 
 URL = "https://api.fda.gov/{endpoint}/enforcement.json"
 ENDPOINTS = ("food", "drug", "device")
@@ -42,7 +42,7 @@ def fetch(
     if api_key:
         params["api_key"] = api_key
     with http_client(client) as c:
-        resp = c.get(URL.format(endpoint=endpoint), params=params)
+        resp = get_with_retry(c, URL.format(endpoint=endpoint), params)
         if resp.status_code == 404:  # openFDA answers 404 when a search has no matches
             return {"meta": {"results": {"total": 0}}, "results": []}
         resp.raise_for_status()
@@ -75,3 +75,38 @@ def normalize(rec: dict) -> NormalizedRecall:
         if report_date
         else None,
     )
+
+
+MAX_SKIP = 25000  # openFDA refuses skip values above this
+
+
+def fetch_window(
+    endpoint: str,
+    start: date,
+    end: date,
+    *,
+    api_key: str | None = None,
+    limit: int = 1000,
+    client: httpx.Client | None = None,
+) -> list[dict]:
+    """Every record reported in [start, end]. Windows with more than MAX_SKIP records can't be
+    paged to the end, so they're split in half until each half fits."""
+    with http_client(client) as c:
+        first = fetch(endpoint, start, end, limit=limit, api_key=api_key, client=c)
+        total = first["meta"]["results"]["total"]
+        if total > MAX_SKIP and start < end:
+            mid = start + (end - start) // 2
+            return fetch_window(
+                endpoint, start, mid, api_key=api_key, limit=limit, client=c
+            ) + fetch_window(
+                endpoint, mid + timedelta(days=1), end, api_key=api_key, limit=limit, client=c
+            )
+        rows = list(first["results"])
+        while rows and len(rows) < total and len(rows) <= MAX_SKIP:
+            page = fetch(
+                endpoint, start, end, limit=limit, skip=len(rows), api_key=api_key, client=c
+            )
+            if not page["results"]:
+                break
+            rows += page["results"]
+        return rows

@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime
 import httpx
 
 from recall_radar.models import RecallSource, Severity
-from recall_radar.sources.base import NormalizedRecall, http_client
+from recall_radar.sources.base import NormalizedRecall, get_with_retry, http_client
 
 URL = "https://www.saferproducts.gov/RestWebServices/Recall"
 
@@ -22,7 +22,7 @@ def fetch(start: date, end: date, client: httpx.Client | None = None) -> list[di
         "RecallDateEnd": end.isoformat(),
     }
     with http_client(client) as c:
-        resp = c.get(URL, params=params)
+        resp = get_with_retry(c, URL, params)
         resp.raise_for_status()
         return resp.json()
 

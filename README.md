@@ -58,6 +58,24 @@ make lint    # ruff + eslint + tsc
 
 `make help` lists every command.
 
+### Loading the real data (Structuring gate: 20K+ structured recalls)
+
+On Windows without `make`, from the repo root in PowerShell:
+
+```powershell
+docker compose up -d --build
+docker compose exec api recall-radar backfill nhtsa      # every NHTSA campaign since 2010 (structured as-is)
+docker compose exec api recall-radar backfill cpsc       # CPSC history, one year per request
+docker compose exec api recall-radar backfill fda        # openFDA food/drug/device, by year
+docker compose exec api recall-radar extract --dry-run   # how many to extract, estimated cost
+docker compose exec api recall-radar extract --extractor regex                # free pass, FDA first
+docker compose exec api recall-radar extract --source cpsc --batch submit     # Claude, half price
+docker compose exec api recall-radar extract --batch collect <batch id>       # when it's done
+docker compose exec api recall-radar stats               # PASS when 20,000+ are structured
+```
+
+Backfills are safe to re-run: finished years are skipped and upserts never duplicate. Claude needs `ANTHROPIC_API_KEY` in `.env` (your own key; never commit it).
+
 ## API
 
 Interactive docs at http://localhost:8000/docs (click **Authorize** to sign in and try protected routes).
@@ -104,7 +122,7 @@ docs/decisions.md        Architecture decisions and why
 |---|---|---|
 | [CPSC](https://www.cpsc.gov/Recalls/CPSC-Recalls-Application-Program-Interface-API-Information) | Consumer products: baby gear, toys, appliances, furniture | `saferproducts.gov/RestWebServices/Recall` |
 | [openFDA](https://open.fda.gov/apis/food/enforcement/) | Food, drugs, medical devices | `api.fda.gov/{food,drug,device}/enforcement.json` |
-| [NHTSA](https://www.nhtsa.gov/nhtsa-datasets-and-apis) | Vehicles, tires, child car seats | `api.nhtsa.gov/recalls/*` + bulk files |
+| [NHTSA](https://www.nhtsa.gov/nhtsa-datasets-and-apis) | Vehicles, tires, child car seats | Bulk file `FLAT_RCL_POST_2010.zip` ([dictionary](https://static.nhtsa.gov/odi/ffdd/rcl/RCL.txt)) |
 
 The [API exploration](research/api-exploration/README.md) found that identifiers mostly live in free text: CPSC's `Model` field was empty in all 93 recalls checked. That finding shapes the whole pipeline. See [docs/decisions.md](docs/decisions.md).
 
@@ -113,7 +131,7 @@ The [API exploration](research/api-exploration/README.md) found that identifiers
 | Phase | Dates | Focus | Status |
 |---|---|---|---|
 | Planning | Oct 12 – 18 | Scope, API exploration, stack decisions | ✅ |
-| Structuring | Oct 19 – Nov 1 | Repo, schema, API + web skeletons, CI, ingestion | 🚧 skeleton done |
+| Structuring | Oct 19 – Nov 1 | Repo, schema, API + web skeletons, CI, ingestion, extraction, eval | 🚧 code done; gate needs a real backfill |
 | Implementation | Nov 2 – Dec 13 | LLM extraction, search, inventory, photo scan, hybrid matching, alerts | |
 | Testing | Dec 14 – 27 | Golden dataset, eval harness, hardening, beta | |
 | Deploying | Dec 28 – Jan 3 | Production deploy, monitoring, write-up | |

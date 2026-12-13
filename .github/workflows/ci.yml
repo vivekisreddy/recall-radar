@@ -39,7 +39,8 @@ jobs:
       - run: uv run ruff format --check .
       - name: Migrations apply cleanly and match the models
         run: uv run alembic upgrade head && uv run alembic check
-      - run: uv run pytest
+      - name: Tests + coverage (fails under 90%)
+        run: uv run pytest --cov=recall_radar --cov-report=term-missing:skip-covered --cov-fail-under=90
 
   web:
     name: Web · lint + typecheck + build

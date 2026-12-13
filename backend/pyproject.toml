@@ -19,6 +19,7 @@ dependencies = [
     "pwdlib[argon2]>=0.4.2",
     "python-multipart>=0.0.34",
     "email-validator>=2.4.0",
+    "anthropic>=2.20.0",
 ]
 
 [project.scripts]
@@ -27,6 +28,7 @@ recall-radar = "recall_radar.cli:main"
 [dependency-groups]
 dev = [
     "pytest>=8.3",
+    "pytest-cov>=7.1.0",
     "ruff>=0.6",
 ]
 
@@ -48,6 +50,14 @@ ignore = ["B008"]  # FastAPI's Depends() in defaults is idiomatic
 [tool.ruff.lint.isort]
 # The local alembic/ folder would otherwise make ruff treat the library as first-party.
 known-third-party = ["alembic"]
+
+[tool.coverage.run]
+source = ["recall_radar"]
+branch = true
+
+[tool.coverage.report]
+skip_covered = true
+exclude_also = ["if __name__ == .__main__.:"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

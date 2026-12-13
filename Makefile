@@ -20,6 +20,14 @@ logs: ## Follow logs from every service
 seed: ## Load the 60 saved sample recalls into the running stack
 	docker compose exec api recall-radar seed /samples
 
+backfill: ## Load full history for all three agencies (slow; safe to re-run)
+	docker compose exec api recall-radar backfill nhtsa
+	docker compose exec api recall-radar backfill cpsc
+	docker compose exec api recall-radar backfill fda
+
+stats: ## Recalls per source and the Structuring gate
+	docker compose exec api recall-radar stats
+
 ## --- Local development (db + redis in Docker, code on your machine) ------
 services: ## Start only Postgres and Redis
 	docker compose up -d db redis
@@ -50,6 +58,12 @@ web: ## Run the Next.js dev server on :3000
 test: ## Run backend tests (needs `make services`)
 	cd backend && DATABASE_URL=$(TEST_DB) uv run pytest
 
+coverage: ## Backend tests with a coverage report
+	cd backend && DATABASE_URL=$(TEST_DB) uv run pytest --cov --cov-report=term-missing
+
+eval: ## Score the regex extractor on the golden set (EXTRACTOR=claude for Claude)
+	cd backend && uv run recall-radar eval --extractor $(or $(EXTRACTOR),regex)
+
 lint: ## Lint and type-check everything
 	cd backend && uv run ruff check . && uv run ruff format --check .
 	cd web && npm run lint && npx next typegen && npx tsc --noEmit
@@ -57,4 +71,4 @@ lint: ## Lint and type-check everything
 fmt: ## Auto-format the backend
 	cd backend && uv run ruff check --fix . && uv run ruff format .
 
-.PHONY: help up down logs seed services install migrate migration seed-local api worker web test lint fmt
+.PHONY: help up down logs seed backfill stats coverage eval services install migrate migration seed-local api worker web test lint fmt

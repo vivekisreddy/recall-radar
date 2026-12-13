@@ -65,5 +65,6 @@ def normalize_many(records: list[dict]) -> list[NormalizedRecall]:
             severity=Severity.critical if critical else None,
             recall_date=_dmy(rec.get("ReportReceivedDate")),
             vehicles=[vehicle],
+            structured_by="source:nhtsa-api",
         )
     return list(by_campaign.values())
