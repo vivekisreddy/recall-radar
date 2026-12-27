@@ -17,7 +17,7 @@ Settings come from environment variables or the repo-root `.env` (see `../.env.e
 1. `sources/<agency>.py` fetches raw JSON and maps it to a `NormalizedRecall`.
 2. `ingest/upsert.py` writes it idempotently (keyed on `source` + `source_id`). A changed payload clears `extracted_at` so it gets re-extracted.
 3. `ingest/run.py` wraps a pull in an `ingestion_runs` row (fetched / new / updated / errors).
-4. Next: an LLM step fills `recall_products` (model, UPC, lots, dates) from the free text.
+4. `recall-radar extract` (or the `extract_recall_fields` task) has Claude fill `recall_products` (model, UPC, lots, dates) from the free text. Needs `ANTHROPIC_API_KEY`; `EXTRACTION_MODEL` picks the model.
 
 ## Changing the schema
 
