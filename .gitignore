@@ -17,6 +17,9 @@ htmlcov/
 # Node / Next.js (web/.gitignore has the rest)
 node_modules/
 
+# Duplicate of docs/Recall Radar Project Background.pdf
+/Recall Radar Project Background.pdf
+
 # OS / editors
 .DS_Store
 .idea/

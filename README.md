@@ -8,7 +8,7 @@ US agencies issue thousands of safety recalls a year: car seats, space heaters, 
 
 Recall Radar reads the model, lot and UPC off a product label with OCR and an LLM, matches them against every federal recall, and keeps re-checking your saved items every day.
 
-> **Status:** structuring phase. The skeleton below runs end to end with real recall data; photo scanning, matching and alerts come next ([roadmap](#roadmap)).
+> **Status:** implementation phase. The extraction pipeline and recalls API are built and tested, and CI is in place. NHTSA bulk load, search, inventory and matching come next ([roadmap](#roadmap)).
 
 ## Architecture
 
@@ -93,8 +93,8 @@ The [API exploration](research/api-exploration/README.md) found that identifiers
 | Phase | Dates | Focus | Status |
 |---|---|---|---|
 | Planning | Oct 12 – 18 | Scope, API exploration, stack decisions | ✅ |
-| Structuring | Oct 19 – Nov 1 | Repo, schema, API + web skeletons, CI, ingestion | 🚧 skeleton done |
-| Implementation | Nov 2 – Dec 13 | LLM extraction, search, inventory, photo scan, hybrid matching, alerts | |
+| Structuring | Oct 19 – Nov 1 | Repo, schema, API + web skeletons, CI, ingestion | ✅ |
+| Implementation | Nov 2 – Dec 13 | LLM extraction, search, inventory, photo scan, hybrid matching, alerts | 🚧 extraction pipeline and recalls API with tests done; next: NHTSA bulk load, search, inventory, matching |
 | Testing | Dec 14 – 27 | Golden dataset, eval harness, hardening, beta | |
 | Deploying | Dec 28 – Jan 3 | Production deploy, monitoring, write-up | |
 
