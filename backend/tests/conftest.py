@@ -23,6 +23,14 @@ def load_fixture(name: str):
     return json.loads((FIXTURES / name).read_text())
 
 
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    """Whatever a developer's .env holds, tests never send mail or call the Anthropic API."""
+    settings = get_settings()
+    monkeypatch.setattr(settings, "smtp_host", None)
+    monkeypatch.setattr(settings, "anthropic_api_key", None)
+
+
 @pytest.fixture(scope="session")
 def migrated_db():
     url = make_url(get_settings().database_url)
@@ -60,6 +68,12 @@ def client(db):
     from fastapi.testclient import TestClient
 
     from recall_radar.api.main import app
+    from recall_radar.workers.celery_app import celery_app
 
-    with TestClient(app) as c:
-        yield c
+    # Run queued tasks inline so no Redis is needed.
+    celery_app.conf.task_always_eager = True
+    try:
+        with TestClient(app) as c:
+            yield c
+    finally:
+        celery_app.conf.task_always_eager = False

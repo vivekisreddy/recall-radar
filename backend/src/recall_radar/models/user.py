@@ -99,7 +99,9 @@ class Match(Base):
     """An item that a recall applies to.
 
     Points at the recall (always) and the specific product (when one was matched), so vehicle
-    matches, which go through recall_vehicles, fit the same table.
+    matches, which go through recall_vehicles, fit the same table. Re-extracting a recall replaces
+    its product rows, so that link is cleared (not cascaded) and the next rematch sets it again:
+    a match, and what the user decided about it, must outlive a re-extraction.
     """
 
     __tablename__ = "matches"
@@ -111,7 +113,7 @@ class Match(Base):
         ForeignKey("recalls.id", ondelete="CASCADE"), index=True
     )
     recall_product_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("recall_products.id", ondelete="CASCADE")
+        ForeignKey("recall_products.id", ondelete="SET NULL")
     )
     confidence: Mapped[float] = mapped_column(REAL)
     reasons: Mapped[dict] = mapped_column(JSONB)  # which signals fired, for explainability
@@ -122,7 +124,11 @@ class Match(Base):
 
 
 class Alert(Base):
+    """A notification about a match. One row per match and channel, written before sending, so a
+    match is never alerted twice; `sent_at` is set once the message went out."""
+
     __tablename__ = "alerts"
+    __table_args__ = (UniqueConstraint("match_id", "channel"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(

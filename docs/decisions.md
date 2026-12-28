@@ -4,6 +4,8 @@ Why the project is built the way it is. Newest first. Add a row when you make a 
 
 | # | Date | Decision | Alternatives considered | Why |
 |---|---|---|---|---|
+| 16 | 2026-12-28 | One `alerts` row per match and channel, written before the message is sent and removed if the send fails; without SMTP the "log" channel records it | Send first, then record | Two workers can't both send; a crash mid-send can lose one alert rather than send it twice. Logging isn't delivery, so a later switch to SMTP still emails those matches. |
+| 15 | 2026-12-28 | `matches.recall_product_id` is `ON DELETE SET NULL` | `CASCADE` | Re-extracting a recall replaces its product rows; cascading deleted the match, so a dismissed match came back as new (and would be alerted again). |
 | 14 | 2026-11-22 | Errors carry a stable `code` + the request ID; every request gets an `X-Request-ID` | Plain HTTP status codes | The frontend branches on codes like `email_taken`; a user's bug report leads straight to the log line. |
 | 13 | 2026-11-22 | Own auth stub: Argon2 passwords + 7-day HS256 JWTs, behind `core/security.py` and `api/deps.py` | Clerk, Supabase Auth, sessions | Enough to build items/scans on now with no third party; swapping later touches two files. No refresh tokens, email verification or reset yet. |
 | 12 | 2026-11-08 | Self-host the Geist font via the `geist` npm package | `next/font/google` | Builds (Docker, CI) never depend on reaching Google Fonts. |

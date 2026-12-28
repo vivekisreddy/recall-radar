@@ -35,6 +35,16 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     extraction_model: str = "claude-haiku-4-5-20251001"
 
+    # Alert emails. Without SMTP_HOST, alerts are written to the log instead of sent.
+    smtp_host: str | None = None
+    smtp_port: int = 587  # 465 connects over TLS straight away
+    smtp_starttls: bool = True  # upgrade to TLS on other ports; turn off for a local mail catcher
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str = "Recall Radar <alerts@localhost>"
+    # Where the web app lives, for the links in alert emails.
+    app_url: str = "http://localhost:3000"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

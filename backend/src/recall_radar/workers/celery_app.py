@@ -43,4 +43,14 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(hour=6, minute=30),
         "args": ("nhtsa", 30),
     },
+    # Ingest queues extraction and alerts itself; these catch what a failed run left behind.
+    # Extraction skips itself when ANTHROPIC_API_KEY is not set.
+    "extract-daily": {
+        "task": "recall_radar.workers.tasks.extract_recall_fields",
+        "schedule": crontab(hour=7, minute=0),
+    },
+    "send-alerts-hourly": {
+        "task": "recall_radar.workers.tasks.send_alerts",
+        "schedule": crontab(minute=45),
+    },
 }

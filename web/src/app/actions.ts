@@ -3,7 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { addItem, ApiError, deleteItem, signIn, signUp } from "@/lib/api";
+import {
+  addItem,
+  ApiError,
+  deleteItem,
+  dismissMatch,
+  signIn,
+  signUp,
+  undismissMatch,
+} from "@/lib/api";
 import { endSession, getSessionToken, startSession } from "@/lib/session";
 
 /** What a form gets back when it fails: the message, and what was typed so it isn't lost. */
@@ -69,4 +77,24 @@ export async function deleteItemAction(id: string) {
     if (!(error instanceof ApiError && error.status === 404)) throw error;
   }
   revalidatePath("/inventory");
+}
+
+async function changeMatch(call: typeof dismissMatch, id: string) {
+  const token = await getSessionToken();
+  if (!token) redirect("/sign-in");
+  try {
+    await call(token, id);
+  } catch (error) {
+    // Gone (its item was deleted, or the recall was corrected) or already resolved: refresh.
+    if (!(error instanceof ApiError && (error.status === 404 || error.status === 409))) throw error;
+  }
+  revalidatePath("/matches");
+}
+
+export async function dismissMatchAction(id: string) {
+  return changeMatch(dismissMatch, id);
+}
+
+export async function undismissMatchAction(id: string) {
+  return changeMatch(undismissMatch, id);
 }

@@ -8,7 +8,7 @@ US agencies issue thousands of safety recalls a year: car seats, space heaters, 
 
 Recall Radar reads the model, lot and UPC off a product label with OCR and an LLM, matches them against every federal recall, and keeps re-checking your saved items every day.
 
-> **Status:** implementation phase. The extraction pipeline, NHTSA bulk load, recalls API, search, sign-in and inventory are built and tested, and CI is in place. Matching, photo scan and alerts come next ([roadmap](#roadmap)).
+> **Status:** implementation phase. The extraction pipeline, NHTSA bulk load, recalls API, search, sign-in, inventory, matching (by UPC, model number or vehicle) and email alerts are built and tested, and CI is in place. Photo scan comes next ([roadmap](#roadmap)).
 
 ## Architecture
 
@@ -71,6 +71,9 @@ Interactive docs at http://localhost:8000/docs (click **Authorize** to sign in a
 | GET | `/api/v1/items` | Bearer | Your items, `?limit&offset` |
 | POST | `/api/v1/items` | Bearer | Add an item (brand, model, UPC or vehicle) |
 | DELETE | `/api/v1/items/{id}` | Bearer | Delete one of your items |
+| GET | `/api/v1/matches` | Bearer | Recalls that match your items, `?status=active\|dismissed\|resolved&limit&offset` |
+| POST | `/api/v1/matches/{id}/dismiss` | Bearer | Hide a match |
+| POST | `/api/v1/matches/{id}/undismiss` | Bearer | Bring a dismissed match back |
 | GET | `/api/v1/recalls` | — | Newest recalls, `?q=` to search, `?source=cpsc\|fda\|nhtsa&limit&offset` |
 | GET | `/api/v1/recalls/stats` | — | Recall counts by agency |
 | GET | `/api/v1/recalls/{id}` | — | One recall with its products and vehicles |
@@ -90,12 +93,14 @@ backend/                 Python: API, workers, data pipeline (one package, share
     models/              SQLAlchemy models (recalls, products, vehicles, users, items, matches...)
     sources/             One module per agency: fetch + map raw payload -> NormalizedRecall
     ingest/              Idempotent upserts, ingestion runs, sample loader
+    matching.py          Matches items to recalls and records why
+    alerts.py            Emails users about new matches (logs them without SMTP)
     workers/             Celery app, schedule and tasks
     core/                Identifier normalisers (model numbers, UPCs), password hashing + tokens
   alembic/               Database migrations
   tests/                 pytest, using real payloads as fixtures
 web/                     Next.js PWA
-  src/app/               Pages: home, recalls, recall detail, scan, inventory, sign-in, sign-up
+  src/app/               Pages: home, recalls, recall detail, scan, inventory, matches, sign-in, sign-up
   src/lib/api.ts         Typed, server-only client for the backend
 research/api-exploration Notebooks + 60 saved payloads from exploring the three agency APIs
 docs/decisions.md        Architecture decisions and why
@@ -117,7 +122,7 @@ The [API exploration](research/api-exploration/README.md) found that identifiers
 |---|---|---|---|
 | Planning | Oct 12 – 18 | Scope, API exploration, stack decisions | ✅ |
 | Structuring | Oct 19 – Nov 1 | Repo, schema, API + web skeletons, CI, ingestion | ✅ |
-| Implementation | Nov 2 – Dec 13 | LLM extraction, search, inventory, photo scan, hybrid matching, alerts | 🚧 extraction pipeline, NHTSA bulk load, recalls API, search, sign-in and inventory with tests done; next: matching, photo scan, alerts |
+| Implementation | Nov 2 – Dec 13 | LLM extraction, search, inventory, photo scan, hybrid matching, alerts | 🚧 extraction pipeline, NHTSA bulk load, recalls API, search, sign-in, inventory, matching on identifiers and email alerts with tests done; next: photo scan, embedding-based matching, one email per user instead of per match |
 | Testing | Dec 14 – 27 | Golden dataset, eval harness, hardening, beta | |
 | Deploying | Dec 28 – Jan 3 | Production deploy, monitoring, write-up | |
 

@@ -74,6 +74,16 @@ export interface Item {
   created_at: string;
 }
 
+export interface Match {
+  id: string;
+  confidence: number;
+  reasons: { signals: string[] } & Record<string, unknown>;
+  status: "active" | "dismissed" | "resolved";
+  created_at: string;
+  item: Item;
+  recall: RecallSummary;
+}
+
 export interface Token {
   access_token: string;
   expires_in: number;
@@ -145,6 +155,23 @@ export const signIn = (email: string, password: string) =>
 
 export const getItems = (token: string, opts: { limit?: number; offset?: number } = {}) =>
   apiFetch<Page<Item>>("/api/v1/items", opts, { token });
+
+export const getMatches = (
+  token: string,
+  opts: { status?: "active" | "dismissed"; limit?: number; offset?: number } = {},
+) => apiFetch<Page<Match>>("/api/v1/matches", opts, { token });
+
+export const dismissMatch = (token: string, id: string) =>
+  apiFetch<Match>(`/api/v1/matches/${encodeURIComponent(id)}/dismiss`, undefined, {
+    method: "POST",
+    token,
+  });
+
+export const undismissMatch = (token: string, id: string) =>
+  apiFetch<Match>(`/api/v1/matches/${encodeURIComponent(id)}/undismiss`, undefined, {
+    method: "POST",
+    token,
+  });
 
 export const addItem = (token: string, item: Record<string, string>) =>
   apiFetch<Item>("/api/v1/items", undefined, { method: "POST", token, body: item });

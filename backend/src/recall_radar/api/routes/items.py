@@ -1,5 +1,6 @@
 """The signed-in user's inventory. Every query is limited to their own items."""
 
+import logging
 import uuid
 
 from fastapi import APIRouter, Query, status
@@ -10,6 +11,9 @@ from recall_radar.api.errors import ApiError
 from recall_radar.api.schemas import ItemIn, ItemOut, Page
 from recall_radar.core.identifiers import normalize_model
 from recall_radar.models import Item
+from recall_radar.workers.tasks import rematch_inventory
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/items", tags=["items"])
 
@@ -37,6 +41,11 @@ def add_item(body: ItemIn, user: CurrentUser, db: DbSession) -> Item:
     item = Item(user_id=user.id, model_norm=normalize_model(body.model_number), **body.model_dump())
     db.add(item)
     db.commit()
+    try:
+        # ignore_result: otherwise Celery retries the result store for minutes when Redis is down.
+        rematch_inventory.apply_async(args=[str(item.id)], retry=False, ignore_result=True)
+    except Exception:  # the item is saved; the next ingest's rematch will still find its matches
+        log.warning("could not queue rematch", extra={"item_id": str(item.id)}, exc_info=True)
     return item
 
 

@@ -12,6 +12,26 @@ def normalize_model(value: str | None) -> str | None:
     return norm or None
 
 
+# What people call a make -> how NHTSA spells it.
+_MAKE_ALIASES = {
+    "CHEVY": "CHEVROLET",
+    "LANDROVER": "LAND ROVER",
+    "MERCEDES": "MERCEDES-BENZ",
+    "ROLLSROYCE": "ROLLS-ROYCE",
+    "VW": "VOLKSWAGEN",
+}
+
+
+def make_spellings(make: str) -> set[str]:
+    """The ways NHTSA may have written this make: 'mercedes' -> {'MERCEDES-BENZ', 'MERCEDES BENZ'}.
+
+    NHTSA itself uses both spaces and hyphens for some makes.
+    """
+    make = " ".join(make.upper().split())
+    make = _MAKE_ALIASES.get(make, make)
+    return {make, make.replace("-", " "), make.replace(" ", "-")}
+
+
 def normalize_upc(value: str | None) -> str | None:
     """'0 75465 11111 0' -> '075465111110'.
 

@@ -19,6 +19,12 @@ export const SEVERITY_LABEL: Record<Severity, string> = {
   low: "Low risk",
 };
 
+export const SIGNAL_LABEL: Record<string, string> = {
+  upc: "Same UPC",
+  model_number: "Same model number",
+  vehicle: "Same make, model and year",
+};
+
 export function formatDate(iso: string | null) {
   if (!iso) return "Date unknown";
   // Recall dates are calendar dates; format in UTC so they never shift a day.

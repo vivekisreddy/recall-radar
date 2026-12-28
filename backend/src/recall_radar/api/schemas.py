@@ -7,7 +7,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from recall_radar.core.identifiers import normalize_upc
-from recall_radar.models import RecallSource, Severity
+from recall_radar.models import MatchStatus, RecallSource, Severity
 
 
 class _Out(BaseModel):
@@ -167,3 +167,18 @@ class ItemOut(_Out):
     vehicle_year: int | None
     purchased_on: date | None
     created_at: datetime
+
+
+# --- matches ------------------------------------------------------------
+
+
+class MatchOut(BaseModel):
+    """A recall that applies to one of the user's items, and why we think so."""
+
+    id: uuid.UUID
+    confidence: float
+    reasons: dict
+    status: MatchStatus
+    created_at: datetime
+    item: ItemOut
+    recall: RecallSummary

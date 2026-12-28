@@ -3,18 +3,22 @@
 recall-radar seed ../research/api-exploration/data/samples   # load the saved API samples
 recall-radar ingest cpsc --days 30                          # pull live data once
 recall-radar extract --limit 50                             # LLM-fill recall_products
+recall-radar match                                          # match all items to all recalls
+recall-radar alerts                                         # email (or log) pending alerts
 """
 
 import argparse
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from recall_radar.alerts import send_pending
 from recall_radar.config import get_settings
 from recall_radar.db import SessionLocal
 from recall_radar.extract.run import extract_pending
 from recall_radar.ingest.run import ingest
 from recall_radar.ingest.samples import load_samples
 from recall_radar.log_config import configure_logging
+from recall_radar.matching import rematch
 from recall_radar.models import RecallSource
 
 
@@ -31,6 +35,9 @@ def main() -> None:
 
     ext = sub.add_parser("extract", help="LLM-extract model/UPC/lot fields from pending recalls")
     ext.add_argument("--limit", type=int, default=50)
+
+    sub.add_parser("match", help="Match every inventory item against all recalls")
+    sub.add_parser("alerts", help="Send alerts for matches not alerted yet (logs without SMTP)")
 
     args = parser.parse_args()
     configure_logging(get_settings().log_level)
@@ -51,6 +58,12 @@ def main() -> None:
         elif args.command == "extract":
             done, failed = extract_pending(db, limit=args.limit)
             print(f"extracted {done}, failed {failed}")
+        elif args.command == "match":
+            result = rematch(db)
+            print(f"{result.items} items, {result.matches} matches, {result.new} new")
+        elif args.command == "alerts":
+            result = send_pending(db)
+            print(f"alerted {result.sent}, failed {result.failed}")
 
 
 if __name__ == "__main__":

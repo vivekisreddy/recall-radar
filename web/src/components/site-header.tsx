@@ -5,6 +5,7 @@ const NAV = [
   { href: "/recalls", label: "Recalls" },
   { href: "/scan", label: "Scan" },
   { href: "/inventory", label: "My items" },
+  { href: "/matches", label: "Matches" },
 ];
 
 export function SiteHeader() {
