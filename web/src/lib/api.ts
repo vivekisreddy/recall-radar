@@ -83,7 +83,9 @@ async function apiFetch<T>(path: string, params?: Record<string, string | number
   return (await res.json()) as T;
 }
 
-export const getRecalls = (opts: { source?: RecallSource; limit?: number; offset?: number } = {}) =>
+export const getRecalls = (
+  opts: { q?: string; source?: RecallSource; limit?: number; offset?: number } = {},
+) =>
   apiFetch<Page<RecallSummary>>("/api/v1/recalls", opts);
 
 export const getRecall = (id: string) => apiFetch<RecallDetail>(`/api/v1/recalls/${id}`);

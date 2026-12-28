@@ -23,6 +23,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -30,6 +31,19 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from recall_radar.db.base import Base
 
 EMBEDDING_DIM = 1536
+
+# Full-text expressions. api/search.py must query with exactly these for the indexes to be used;
+# changing one needs a migration.
+RECALL_TSV = (
+    "to_tsvector('english', title || ' ' || coalesce(hazard, '') || ' ' || "
+    "coalesce(raw->>'Summary', raw->>'Description', raw->>'product_description', ''))"
+)
+# The model goes in twice, as written and without hyphens, so "f150" finds "F-150".
+VEHICLE_TSV = (
+    "to_tsvector('simple', make || ' ' || model || ' ' || replace(model, '-', '') || ' ' || "
+    "model_year::text)"
+)
+PRODUCT_TSV = "to_tsvector('simple', coalesce(brand, '') || ' ' || coalesce(product_name, ''))"
 
 
 class RecallSource(enum.StrEnum):
@@ -53,7 +67,10 @@ def _enum(cls: type[enum.Enum], name: str) -> Enum:
 
 class Recall(Base):
     __tablename__ = "recalls"
-    __table_args__ = (UniqueConstraint("source", "source_id"),)
+    __table_args__ = (
+        UniqueConstraint("source", "source_id"),
+        Index("ix_recalls_fts", text(RECALL_TSV), postgresql_using="gin"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     source: Mapped[RecallSource] = mapped_column(_enum(RecallSource, "recall_source"))
@@ -94,6 +111,7 @@ class RecallProduct(Base):
 
     __tablename__ = "recall_products"
     __table_args__ = (
+        Index("ix_recall_products_fts", text(PRODUCT_TSV), postgresql_using="gin"),
         Index(
             "ix_recall_products_model_norm_trgm",
             "model_norm",
@@ -135,6 +153,7 @@ class RecallVehicle(Base):
     __table_args__ = (
         UniqueConstraint("recall_id", "make", "model", "model_year"),
         Index("ix_recall_vehicles_lookup", "make", "model", "model_year"),
+        Index("ix_recall_vehicles_fts", text(VEHICLE_TSV), postgresql_using="gin"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)

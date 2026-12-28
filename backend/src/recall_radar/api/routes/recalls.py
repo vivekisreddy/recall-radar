@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from recall_radar.api.schemas import Page, RecallDetail, RecallSummary, SourceCount, Stats
+from recall_radar.api.search import search_recalls
 from recall_radar.db import get_db
 from recall_radar.models import Recall, RecallSource
 
@@ -13,15 +14,19 @@ router = APIRouter(prefix="/recalls", tags=["recalls"])
 
 @router.get("", response_model=Page[RecallSummary])
 def list_recalls(
+    q: str | None = Query(None, max_length=100),
     source: RecallSource | None = None,
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ) -> Page[RecallSummary]:
-    """Newest recalls first. Filter by agency with ?source=cpsc|fda|nhtsa."""
+    """Newest recalls first. Filter by agency with ?source=cpsc|fda|nhtsa, and search with ?q=
+    (words, a vehicle, a model number, a UPC or a recall number)."""
     query = select(Recall)
     if source:
         query = query.where(Recall.source == source)
+    if q and (q := q.replace("\x00", " ").strip()):  # Postgres text can't hold NUL
+        query = search_recalls(query, q)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     rows = db.scalars(
         query.order_by(Recall.recall_date.desc().nulls_last(), Recall.created_at.desc())
