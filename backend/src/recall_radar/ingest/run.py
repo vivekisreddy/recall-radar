@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from recall_radar.config import get_settings
 from recall_radar.ingest.upsert import upsert_recalls
 from recall_radar.models import IngestionRun, RecallSource
-from recall_radar.sources import cpsc, openfda
+from recall_radar.sources import cpsc, nhtsa, openfda
 from recall_radar.sources.base import NormalizedRecall
 
 log = logging.getLogger(__name__)
@@ -32,8 +32,9 @@ def _fetch(source: RecallSource, start: date, end: date) -> tuple[int, list[Norm
                     break
         return len(rows), [openfda.normalize(r) for r in rows]
 
-    # NHTSA has no date-window endpoint. TODO(week 3): ingest the FLAT_RCL bulk file.
-    raise NotImplementedError("NHTSA ingestion uses the bulk file; see docs/decisions.md")
+    # NHTSA has no date-window endpoint: download the whole FLAT_RCL bulk file and keep the window.
+    rows = nhtsa.fetch_bulk(start, end)
+    return len(rows), nhtsa.normalize_many(rows)
 
 
 def ingest(db: Session, source: RecallSource, start: date, end: date) -> IngestionRun:

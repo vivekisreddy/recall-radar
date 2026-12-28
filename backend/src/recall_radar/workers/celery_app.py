@@ -36,4 +36,11 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(hour=6, minute=15),
         "args": ("fda",),
     },
+    # NHTSA only offers a nightly bulk file; the 30-day window re-reads recent campaigns that
+    # were revised after publication. Backfill with `recall-radar ingest nhtsa --days 7000`.
+    "ingest-nhtsa-daily": {
+        "task": "recall_radar.workers.tasks.ingest_source",
+        "schedule": crontab(hour=6, minute=30),
+        "args": ("nhtsa", 30),
+    },
 }
