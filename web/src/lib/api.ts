@@ -59,6 +59,26 @@ export interface Stats {
   by_source: { source: RecallSource; recalls: number }[];
 }
 
+export interface Item {
+  id: string;
+  nickname: string | null;
+  brand: string | null;
+  model_number: string | null;
+  serial_or_lot: string | null;
+  upc: string | null;
+  vin: string | null;
+  vehicle_make: string | null;
+  vehicle_model: string | null;
+  vehicle_year: number | null;
+  purchased_on: string | null;
+  created_at: string;
+}
+
+export interface Token {
+  access_token: string;
+  expires_in: number;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -68,18 +88,40 @@ export class ApiError extends Error {
   }
 }
 
-async function apiFetch<T>(path: string, params?: Record<string, string | number | undefined>) {
+interface FetchOptions {
+  method?: "POST" | "DELETE";
+  token?: string;
+  /** URLSearchParams is sent form-encoded, anything else as JSON. */
+  body?: URLSearchParams | object;
+}
+
+async function apiFetch<T>(
+  path: string,
+  params?: Record<string, string | number | undefined>,
+  { method, token, body: payload }: FetchOptions = {},
+) {
   await connection(); // read API_URL at request time, not frozen at build time
   const base = process.env.API_URL ?? "http://localhost:8000";
   const url = new URL(path, base);
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value !== undefined) url.searchParams.set(key, String(value));
   }
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  const headers = new Headers({ Accept: "application/json" });
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const isForm = payload instanceof URLSearchParams;
+  if (payload && !isForm) headers.set("Content-Type", "application/json");
+  const res = await fetch(url, {
+    method,
+    headers,
+    body: isForm ? payload : payload && JSON.stringify(payload),
+  });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    throw new ApiError(res.status, body?.error?.message ?? res.statusText);
+    // Validation errors carry the useful text in details: "Value error, A VIN is 17 letters...".
+    const detail = body?.error?.details?.[0]?.msg?.replace(/^Value error, /, "");
+    throw new ApiError(res.status, detail ?? body?.error?.message ?? res.statusText);
   }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
@@ -91,3 +133,21 @@ export const getRecalls = (
 export const getRecall = (id: string) => apiFetch<RecallDetail>(`/api/v1/recalls/${id}`);
 
 export const getStats = () => apiFetch<Stats>("/api/v1/recalls/stats");
+
+export const signUp = (email: string, password: string) =>
+  apiFetch<Token>("/api/v1/auth/signup", undefined, { method: "POST", body: { email, password } });
+
+export const signIn = (email: string, password: string) =>
+  apiFetch<Token>("/api/v1/auth/token", undefined, {
+    method: "POST",
+    body: new URLSearchParams({ username: email, password }),
+  });
+
+export const getItems = (token: string, opts: { limit?: number; offset?: number } = {}) =>
+  apiFetch<Page<Item>>("/api/v1/items", opts, { token });
+
+export const addItem = (token: string, item: Record<string, string>) =>
+  apiFetch<Item>("/api/v1/items", undefined, { method: "POST", token, body: item });
+
+export const deleteItem = (token: string, id: string) =>
+  apiFetch<void>(`/api/v1/items/${encodeURIComponent(id)}`, undefined, { method: "DELETE", token });

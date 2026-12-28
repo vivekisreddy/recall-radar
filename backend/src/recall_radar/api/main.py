@@ -13,13 +13,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from recall_radar import __version__
 from recall_radar.api.errors import register_error_handlers
 from recall_radar.api.middleware import RequestContextMiddleware
-from recall_radar.api.routes import auth, health, recalls
+from recall_radar.api.routes import auth, health, items, recalls
 from recall_radar.config import get_settings
 from recall_radar.log_config import configure_logging
 
 # Add a new area: create routes/<area>.py with `router = APIRouter(prefix="/<area>")`, add it here.
 api_v1 = APIRouter(prefix="/api/v1")
 api_v1.include_router(auth.router)
+api_v1.include_router(items.router)
 api_v1.include_router(recalls.router)
 
 

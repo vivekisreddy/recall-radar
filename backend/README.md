@@ -20,7 +20,7 @@ Settings come from environment variables or the repo-root `.env` (see `../.env.e
 | `api/middleware.py` | Request ID on every request + one JSON access-log line |
 | `api/errors.py` | One error shape; routes `raise ApiError(404, "recall_not_found", "...")` |
 | `api/deps.py` | What a route can ask for: `DbSession`, `CurrentUser` (login required), `OptionalUser` |
-| `api/routes/*.py` | One router per area (`auth`, `recalls`, next: `items`, `scans`) |
+| `api/routes/*.py` | One router per area (`auth`, `items`, `recalls`, next: `scans`) |
 | `core/security.py` | Argon2 password hashing, JWT create/verify |
 
 Adding a protected endpoint is one parameter:
