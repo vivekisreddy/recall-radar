@@ -14,7 +14,10 @@ from recall_radar.sources import cpsc, nhtsa, openfda
 
 def load_samples(db: Session, samples_dir: Path) -> UpsertResult:
     def read(folder: str) -> list[dict]:
-        return [json.loads(p.read_text()) for p in sorted((samples_dir / folder).glob("*.json"))]
+        return [
+            json.loads(p.read_text(encoding="utf-8"))
+            for p in sorted((samples_dir / folder).glob("*.json"))
+        ]
 
     items = (
         [cpsc.normalize(r) for r in read("cpsc")]
